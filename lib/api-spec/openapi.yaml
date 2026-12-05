@@ -10,6 +10,8 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: statements
+    description: Financial statement extraction
 paths:
   /healthz:
     get:
@@ -24,6 +26,51 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /statements/extract:
+    post:
+      operationId: extractStatement
+      tags: [statements]
+      summary: Extract transactions from a bank statement PDF
+      description: Parses a Spanish Santander, N26, or Revolut statement for review. The uploaded PDF is processed temporarily and is not stored.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [bank, file]
+              properties:
+                bank:
+                  type: string
+                  enum: [santander, n26, revolut]
+                file:
+                  type: string
+                  format: binary
+      responses:
+        "200":
+          description: Extracted rows and statement balance checks
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatementExtraction"
+        "400":
+          description: Invalid file or unsupported statement
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: PDF is larger than the supported limit
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "422":
+          description: PDF could not be parsed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
 components:
   schemas:
     HealthStatus:
@@ -33,4 +80,82 @@ components:
           type: string
       required:
         - status
+    StatementExtraction:
+      type: object
+      properties:
+        bank:
+          type: string
+          enum: [santander, n26, revolut]
+        extractionMethod:
+          type: string
+          enum: [text, ocr]
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/StatementRow"
+        unparsedRows:
+          type: array
+          items:
+            type: string
+        warnings:
+          type: array
+          items:
+            type: string
+        openingBalance:
+          type: [number, "null"]
+        closingBalance:
+          type: [number, "null"]
+        balanceDifference:
+          type: [number, "null"]
+        balanceStatus:
+          type: string
+          enum: [matched, mismatch, unavailable]
+      required:
+        - bank
+        - extractionMethod
+        - rows
+        - unparsedRows
+        - warnings
+        - openingBalance
+        - closingBalance
+        - balanceDifference
+        - balanceStatus
+    StatementRow:
+      type: object
+      properties:
+        rowId:
+          type: string
+        date:
+          type: string
+          description: ISO date, YYYY-MM-DD
+        description:
+          type: string
+        amount:
+          type: number
+          description: Signed EUR amount; outgoing rows are negative
+        categorySuggestion:
+          type: [string, "null"]
+        flowSuggestion:
+          type: string
+          enum: [income, outcome, transfer]
+        rawText:
+          type: string
+        balanceAfter:
+          type: [number, "null"]
+      required:
+        - rowId
+        - date
+        - description
+        - amount
+        - categorySuggestion
+        - flowSuggestion
+        - rawText
+        - balanceAfter
+    ApiError:
+      type: object
+      properties:
+        message:
+          type: string
+      required:
+        - message
 

@@ -10,12 +10,15 @@ import React, {
 } from 'react';
 import { accountColors, categoryColors } from '@/constants/colors';
 import { createId } from '@/lib/finance';
+import { normalizeMerchant } from '@/lib/statement-import';
 import type {
   AccountType,
   CashSplitItem,
   FinanceAccount,
   FinanceCategory,
   FinanceTransaction,
+  ImportedTransactionDraft,
+  MerchantRule,
   TransactionDraft,
 } from '@/types/finance';
 
@@ -64,6 +67,7 @@ interface FinanceSnapshot {
   accounts: FinanceAccount[];
   categories: FinanceCategory[];
   transactions: FinanceTransaction[];
+  merchantRules: MerchantRule[];
 }
 
 interface FinanceContextValue extends FinanceSnapshot {
@@ -73,6 +77,8 @@ interface FinanceContextValue extends FinanceSnapshot {
   updateTransaction: (id: string, draft: TransactionDraft) => void;
   deleteTransaction: (id: string) => void;
   addCashSplit: (items: CashSplitItem[], date: string) => void;
+  importTransactions: (drafts: ImportedTransactionDraft[]) => void;
+  saveMerchantRule: (merchant: string, categoryId: string) => void;
   addAccount: (name: string, type: AccountType, color: string) => void;
   updateAccount: (
     id: string,
@@ -85,14 +91,24 @@ interface FinanceContextValue extends FinanceSnapshot {
 
 const FinanceContext = createContext<FinanceContextValue | null>(null);
 
-function isSnapshot(value: unknown): value is FinanceSnapshot {
-  if (!value || typeof value !== 'object') return false;
+function normalizeSnapshot(value: unknown): FinanceSnapshot | null {
+  if (!value || typeof value !== 'object') return null;
   const candidate = value as Partial<FinanceSnapshot>;
-  return (
-    Array.isArray(candidate.accounts) &&
-    Array.isArray(candidate.categories) &&
-    Array.isArray(candidate.transactions)
-  );
+  if (
+    !Array.isArray(candidate.accounts) ||
+    !Array.isArray(candidate.categories) ||
+    !Array.isArray(candidate.transactions)
+  ) {
+    return null;
+  }
+  return {
+    accounts: candidate.accounts,
+    categories: candidate.categories,
+    transactions: candidate.transactions,
+    merchantRules: Array.isArray(candidate.merchantRules)
+      ? candidate.merchantRules
+      : [],
+  };
 }
 
 function makeTransaction(
@@ -130,6 +146,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     accounts: defaultAccounts,
     categories: defaultCategories,
     transactions: [],
+    merchantRules: [],
   });
   const [isLoading, setIsLoading] = useState(true);
   const [storageError, setStorageError] = useState<string | null>(null);
@@ -142,10 +159,11 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
         if (!active) return;
         if (stored) {
           const parsed: unknown = JSON.parse(stored);
-          if (!isSnapshot(parsed)) {
+          const normalized = normalizeSnapshot(parsed);
+          if (!normalized) {
             throw new Error('Saved finance data has an unexpected format.');
           }
-          setSnapshot(parsed);
+          setSnapshot(normalized);
         }
         setMayPersist(true);
       })
@@ -324,6 +342,98 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     }));
   }, []);
 
+  const importTransactions = useCallback(
+    (drafts: ImportedTransactionDraft[]) => {
+      setSnapshot((current) => {
+        const matchedExisting = new Map<string, string>();
+        const imported: FinanceTransaction[] = [];
+
+        drafts.forEach((draft) => {
+          const id = createId();
+          const partner = draft.transferMatchId
+            ? current.transactions.find(
+                (transaction) => transaction.id === draft.transferMatchId,
+              )
+            : undefined;
+          const canLink =
+            draft.flow === 'transfer' &&
+            partner !== undefined &&
+            partner.accountId !== draft.accountId &&
+            !partner.groupId &&
+            partner.flow !== 'transfer' &&
+            Math.sign(partner.amount) !== Math.sign(draft.amount) &&
+            Math.round(Math.abs(partner.amount) * 100) ===
+              Math.round(Math.abs(draft.amount) * 100);
+          const groupId = canLink ? createId() : undefined;
+          if (canLink && partner) matchedExisting.set(partner.id, groupId!);
+
+          imported.push({
+            id,
+            date: draft.date,
+            description: draft.description.trim(),
+            amount: draft.amount,
+            accountId: draft.accountId,
+            flow: draft.flow,
+            categoryId: draft.flow === 'transfer' ? null : draft.categoryId,
+            comment: draft.comment?.trim() ?? '',
+            tags: [],
+            source: 'pdf',
+            reimbursable: false,
+            reimbursementStatus: 'none',
+            ...(groupId ? { groupId } : {}),
+          });
+        });
+
+        return {
+          ...current,
+          transactions: [
+            ...current.transactions.map((transaction) => {
+              const groupId = matchedExisting.get(transaction.id);
+              return groupId
+                ? {
+                    ...transaction,
+                    flow: 'transfer' as const,
+                    categoryId: null,
+                    groupId,
+                    reimbursable: false,
+                    reimbursementStatus: 'none' as const,
+                  }
+                : transaction;
+            }),
+            ...imported,
+          ],
+        };
+      });
+    },
+    [],
+  );
+
+  const saveMerchantRule = useCallback((merchant: string, categoryId: string) => {
+    const normalizedMerchant = normalizeMerchant(merchant);
+    if (!normalizedMerchant) return;
+
+    setSnapshot((current) => {
+      const existing = current.merchantRules.find(
+        (rule) => normalizeMerchant(rule.merchant) === normalizedMerchant,
+      );
+      if (existing) {
+        return {
+          ...current,
+          merchantRules: current.merchantRules.map((rule) =>
+            rule.id === existing.id ? { ...rule, categoryId } : rule,
+          ),
+        };
+      }
+      return {
+        ...current,
+        merchantRules: [
+          ...current.merchantRules,
+          { id: createId(), merchant: normalizedMerchant, categoryId },
+        ],
+      };
+    });
+  }, []);
+
   const addAccount = useCallback(
     (name: string, type: AccountType, color: string) => {
       setSnapshot((current) => ({
@@ -386,6 +496,8 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       updateTransaction,
       deleteTransaction,
       addCashSplit,
+      importTransactions,
+      saveMerchantRule,
       addAccount,
       updateAccount,
       addCategory,
@@ -400,6 +512,8 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       updateTransaction,
       deleteTransaction,
       addCashSplit,
+      importTransactions,
+      saveMerchantRule,
       addAccount,
       updateAccount,
       addCategory,

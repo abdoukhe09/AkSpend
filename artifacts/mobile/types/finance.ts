@@ -16,6 +16,12 @@ export interface FinanceCategory {
   color: string;
 }
 
+export interface MerchantRule {
+  id: string;
+  merchant: string;
+  categoryId: string;
+}
+
 export interface FinanceTransaction {
   id: string;
   date: string;
@@ -48,4 +54,15 @@ export interface CashSplitItem {
   description: string;
   amount: number;
   categoryId: string | null;
+}
+
+export interface ImportedTransactionDraft {
+  date: string;
+  description: string;
+  amount: number;
+  accountId: string;
+  flow: Flow;
+  categoryId: string | null;
+  comment?: string;
+  transferMatchId?: string;
 }

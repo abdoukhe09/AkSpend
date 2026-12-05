@@ -34,6 +34,12 @@ function NativeTabLayout() {
         />
         <NativeTabs.Trigger.Label>Spending</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="import">
+        <NativeTabs.Trigger.Icon
+          sf={{ default: 'square.and.arrow.down', selected: 'square.and.arrow.down.fill' }}
+        />
+        <NativeTabs.Trigger.Label>Import</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
       <NativeTabs.Trigger name="settings">
         <NativeTabs.Trigger.Icon
           sf={{ default: 'slider.horizontal.3', selected: 'slider.horizontal.3' }}
@@ -120,6 +126,19 @@ function ClassicTabLayout() {
           tabBarIcon: ({ color, focused }) => (
             <Feather
               name="bar-chart-2"
+              size={21}
+              color={focused ? colors.primary : colors.mutedForeground}
+            />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="import"
+        options={{
+          title: 'Import',
+          tabBarIcon: ({ color, focused }) => (
+            <Feather
+              name="download-cloud"
               size={21}
               color={focused ? colors.primary : colors.mutedForeground}
             />

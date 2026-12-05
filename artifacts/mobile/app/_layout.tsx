@@ -5,6 +5,8 @@ import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { FinanceProvider } from '@/context/FinanceContext';
+import { setBaseUrl, setFetchImplementation } from '@workspace/api-client-react';
+import { fetch as expoFetch } from 'expo/fetch';
 import {
   Inter_400Regular,
   Inter_500Medium,
@@ -14,6 +16,11 @@ import {
 } from '@expo-google-fonts/inter';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
+
+if (process.env.EXPO_PUBLIC_DOMAIN) {
+  setBaseUrl(`https://${process.env.EXPO_PUBLIC_DOMAIN}`);
+}
+setFetchImplementation(expoFetch);
 
 // Prevent the splash screen from auto-hiding before asset loading is complete.
 SplashScreen.preventAutoHideAsync();

@@ -7,6 +7,7 @@ export type ErrorType<T = unknown> = ApiError<T>;
 export type BodyType<T> = T;
 
 export type AuthTokenGetter = () => Promise<string | null> | string | null;
+export type FetchImplementation = typeof globalThis.fetch;
 
 const NO_BODY_STATUS = new Set([204, 205, 304]);
 const DEFAULT_JSON_ACCEPT = "application/json, application/problem+json";
@@ -17,6 +18,7 @@ const DEFAULT_JSON_ACCEPT = "application/json, application/problem+json";
 
 let _baseUrl: string | null = null;
 let _authTokenGetter: AuthTokenGetter | null = null;
+let _fetchImplementation: FetchImplementation = (...args) => globalThis.fetch(...args);
 
 /**
  * Set a base URL that is prepended to every relative request URL
@@ -42,6 +44,17 @@ export function setBaseUrl(url: string | null): void {
  */
 export function setAuthTokenGetter(getter: AuthTokenGetter | null): void {
   _authTokenGetter = getter;
+}
+
+/**
+ * Set the runtime fetch implementation used by generated API calls.
+ * Expo installs expo/fetch here so multipart file uploads work on devices.
+ */
+export function setFetchImplementation(
+  implementation: FetchImplementation | null,
+): void {
+  _fetchImplementation =
+    implementation ?? ((...args) => globalThis.fetch(...args));
 }
 
 function isRequest(input: RequestInfo | URL): input is Request {
@@ -360,7 +373,11 @@ export async function customFetch<T = unknown>(
 
   const requestInfo = { method, url: resolveUrl(input) };
 
-  const response = await fetch(input, { ...init, method, headers });
+  const response = await _fetchImplementation(input, {
+    ...init,
+    method,
+    headers,
+  });
 
   if (!response.ok) {
     const errorData = await parseErrorBody(response, method);

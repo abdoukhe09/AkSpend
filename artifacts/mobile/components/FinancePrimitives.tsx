@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { KeyboardAwareScrollViewCompat } from '@/components/KeyboardAwareScrollViewCompat';
 import { useColors } from '@/hooks/useColors';
 import { formatDateInput, formatSignedEuro } from '@/lib/finance';
 import type {
@@ -24,11 +25,13 @@ export function FinancePage({
   title,
   subtitle,
   right,
+  keyboardAware = false,
   children,
 }: {
   title: string;
   subtitle: string;
   right?: ReactNode;
+  keyboardAware?: boolean;
   children: ReactNode;
 }) {
   const colors = useColors();
@@ -37,7 +40,37 @@ export function FinancePage({
   const bottom = Platform.OS === 'web' ? 34 : insets.bottom;
   return (
     <View style={[styles.page, { backgroundColor: colors.background }]}>
-      <ScrollView
+      {keyboardAware ? (
+        <KeyboardAwareScrollViewCompat
+          keyboardShouldPersistTaps="handled"
+          bottomOffset={80}
+          contentContainerStyle={[
+            styles.pageContent,
+            {
+              paddingTop: top + 8,
+              paddingBottom: bottom + 100,
+            },
+          ]}
+        >
+          <View style={styles.header}>
+            <View style={[styles.brandMark, { backgroundColor: colors.hero }]}>
+              <Feather name="activity" size={20} color={colors.heroText} />
+            </View>
+            <View style={styles.headerTitles}>
+              <Text style={[styles.brand, { color: colors.primary }]}>AKSPEND</Text>
+              <Text style={[styles.pageTitle, { color: colors.foreground }]}>
+                {title}
+              </Text>
+              <Text style={[styles.pageSubtitle, { color: colors.mutedForeground }]}>
+                {subtitle}
+              </Text>
+            </View>
+            {right}
+          </View>
+          {children}
+        </KeyboardAwareScrollViewCompat>
+      ) : (
+        <ScrollView
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={[
           styles.pageContent,
@@ -63,7 +96,8 @@ export function FinancePage({
           {right}
         </View>
         {children}
-      </ScrollView>
+        </ScrollView>
+      )}
     </View>
   );
 }

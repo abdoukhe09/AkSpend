@@ -1,2 +1,12 @@
 export * from "./generated/api";
-export * from "./generated/types";
+export type {
+  ApiError,
+  ExtractStatementBodyBank,
+  HealthStatus,
+  StatementExtraction,
+  StatementExtractionBalanceStatus,
+  StatementExtractionBank,
+  StatementExtractionExtractionMethod,
+  StatementRow,
+  StatementRowFlowSuggestion,
+} from "./generated/types";
