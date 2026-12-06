@@ -9,7 +9,6 @@ import {
   View,
 } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
-import { File as ExpoFile } from 'expo-file-system';
 import { Feather } from '@expo/vector-icons';
 import {
   type StatementExtraction,
@@ -83,9 +82,34 @@ function getErrorMessage(error: unknown): string {
       const message = (data as { message?: unknown }).message;
       if (typeof message === 'string') return message;
     }
+    const normalized = error.message.toLocaleLowerCase('es-ES');
+    if (
+      normalized.includes('missing') &&
+      normalized.includes('read') &&
+      normalized.includes('permission')
+    ) {
+      return 'Android could not read this PDF. Remove the file from the selection and choose it again.';
+    }
     return error.message;
   }
   return 'The PDF could not be read. Try another statement.';
+}
+
+function prepareUploadFile(
+  asset: DocumentPicker.DocumentPickerAsset,
+): Blob | File | null {
+  if (Platform.OS === 'web') {
+    return asset.file ?? null;
+  }
+
+  // React Native multipart uploads require a URI file descriptor. Passing an
+  // expo-file-system File object can trigger native bytes() reads and expose
+  // Android content-provider READ permission errors.
+  return {
+    uri: asset.uri,
+    name: asset.name,
+    type: 'application/pdf',
+  } as unknown as Blob;
 }
 
 function formatAmountInput(amount: number): string {
@@ -201,10 +225,7 @@ export default function StatementImportScreen() {
       }
 
       try {
-        const file =
-          Platform.OS === 'web'
-            ? asset.file
-            : new ExpoFile(asset.uri);
+        const file = prepareUploadFile(asset);
         if (!file) {
           errors.push(`${asset.name}: the selected PDF could not be opened.`);
           continue;
