@@ -1,0 +1,6 @@
+.git
+**/node_modules
+**/dist
+**/.expo
+**/static-build
+attached_assets
