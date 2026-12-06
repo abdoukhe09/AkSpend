@@ -444,8 +444,8 @@ export default function StatementImportScreen() {
       ) : null}
 
       <SectionHeading
-        title="Choose an account"
-        subtitle="Statement format is selected from the account"
+        title="Choose the statement account"
+        subtitle="This identifies the bank and source account; monthly spend combines all accounts."
       />
       <ScrollView
         horizontal

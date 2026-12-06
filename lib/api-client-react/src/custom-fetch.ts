@@ -48,7 +48,7 @@ export function setAuthTokenGetter(getter: AuthTokenGetter | null): void {
 
 /**
  * Set the runtime fetch implementation used by generated API calls.
- * Expo installs expo/fetch here so multipart file uploads work on devices.
+ * By default, API calls use the runtime's global fetch implementation.
  */
 export function setFetchImplementation(
   implementation: FetchImplementation | null,
